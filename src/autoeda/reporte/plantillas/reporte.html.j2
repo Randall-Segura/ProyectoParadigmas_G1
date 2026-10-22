@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reporte de análisis exploratorio</title>
+<style>
+  :root {
+    --tinta: #1f2933; --suave: #52606d; --linea: #d9e2ec; --fondo: #ffffff;
+    --panel: #f5f7fa; --acento: #2b6cb0; --aviso: #b7791f;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--fondo); color: var(--tinta);
+    font: 15px/1.55 "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  .contenedor { max-width: 1100px; margin: 0 auto; padding: 32px 24px 64px; }
+  header { border-bottom: 3px solid var(--acento); padding-bottom: 16px; margin-bottom: 24px; }
+  h1 { margin: 0 0 6px; font-size: 28px; }
+  h2 { margin: 40px 0 12px; font-size: 22px; border-bottom: 1px solid var(--linea);
+       padding-bottom: 6px; }
+  h3 { margin: 28px 0 10px; font-size: 18px; color: var(--acento); }
+  h4 { margin: 20px 0 8px; font-size: 16px; }
+  .meta { color: var(--suave); font-size: 14px; }
+  nav { background: var(--panel); border-radius: 8px; padding: 12px 18px; margin-bottom: 24px; }
+  nav ul { margin: 6px 0 0; padding-left: 18px; }
+  nav a, a { color: var(--acento); text-decoration: none; }
+  ol.resumen li { margin: 6px 0; }
+  .origen { color: var(--suave); font-size: 13px; }
+  .hallazgo { font-weight: 600; margin: 16px 0 4px; }
+  .figura { margin: 4px 0 20px; border: 1px solid var(--linea); border-radius: 8px;
+            padding: 6px; page-break-inside: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 14px; }
+  th, td { border-bottom: 1px solid var(--linea); padding: 6px 8px; text-align: left;
+           vertical-align: top; }
+  th { background: var(--panel); font-weight: 600; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tabla-ancha { overflow-x: auto; }
+  .metricas { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 16px; }
+  .metrica { background: var(--panel); border-radius: 8px; padding: 10px 16px; min-width: 150px; }
+  .metrica b { display: block; font-size: 22px; }
+  .aviso { border-left: 4px solid var(--aviso); background: #fffaf0; padding: 8px 12px;
+           margin: 8px 0; }
+  .variable { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 16px;
+              align-items: start; page-break-inside: avoid; }
+  .tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+              gap: 12px; }
+  .tarjeta { border: 1px solid var(--linea); border-radius: 8px; padding: 10px 14px; }
+  .tarjeta ul { margin: 6px 0 0; padding-left: 18px; }
+  .vacio { color: var(--suave); font-style: italic; }
+  @media (max-width: 760px) { .variable { grid-template-columns: 1fr; } }
+  @media print {
+    body { font-size: 12px; }
+    .contenedor { max-width: none; padding: 0; }
+    nav { display: none; }
+    section.dataset { page-break-before: always; }
+    .figura, .variable, .tarjeta, table { page-break-inside: avoid; }
+    h2, h3, h4, .hallazgo { break-after: avoid; page-break-after: avoid; }
+    .tabla-ancha { overflow: visible; }
+    .tabla-ancha table { font-size: 8px; }
+    .tabla-ancha th, .tabla-ancha td { padding: 3px 4px; }
+  }
+</style>
+<script type="text/javascript">{{ plotly_js | safe }}</script>
+</head>
+<body>
+<div class="contenedor">
+
+<header id="encabezado">
+  <h1>Reporte de análisis exploratorio</h1>
+  <div class="meta">Generado el {{ fecha }} con autoeda {{ version }}</div>
+  <div class="meta">Archivos analizados: {{ archivos | join(", ") }}</div>
+</header>
+
+<nav>
+  <strong>Contenido</strong>
+  <ul>
+    <li><a href="#resumen">Resumen ejecutivo</a></li>
+    {% for ds in datasets %}
+    <li><a href="#ds-{{ ds.indice }}">{{ ds.nombre }}</a></li>
+    {% endfor %}
+    <li><a href="#metodologia">Metodología</a></li>
+    {% if errores %}<li><a href="#errores">Errores de archivo</a></li>{% endif %}
+  </ul>
+</nav>
+
+<section id="resumen">
+  <h2>Resumen ejecutivo</h2>
+  {% if resumen %}
+  <ol class="resumen">
+    {% for h in resumen %}
+    <li>{{ h.texto }}{% if archivos | length > 1 %} <span class="origen">({{ h.dataset }})</span>{% endif %}</li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="vacio">No se encontraron hallazgos destacados.</p>
+  {% endif %}
+</section>
+
+{% macro grafico(fig) %}
+{% if fig %}
+{% for texto in fig.hallazgos %}<p class="hallazgo">{{ texto }}</p>{% endfor %}
+<div class="figura">{{ fig.html | safe }}</div>
+{% endif %}
+{% endmacro %}
+
+{% for ds in datasets %}
+<section class="dataset" id="ds-{{ ds.indice }}">
+  <h2>{{ ds.nombre }}</h2>
+
+  <div id="ds-{{ ds.indice }}-calidad">
+    <h3>Datos y calidad</h3>
+    {% set c = ds.calidad %}
+    <div class="metricas">
+      <div class="metrica"><b>{{ c.filas }}</b>filas</div>
+      <div class="metrica"><b>{{ c.columnas }}</b>columnas</div>
+      <div class="metrica"><b>{{ c.duplicados }}</b>duplicados eliminados</div>
+      <div class="metrica"><b>{{ c.filas_limpias }}</b>filas analizadas</div>
+    </div>
+    <div class="tabla-ancha">
+    <table>
+      <thead><tr><th>Variable</th><th>Tipo</th><th>% faltantes</th><th>Valores únicos</th>
+        <th>Celdas rellenadas</th><th>Estado</th></tr></thead>
+      <tbody>
+      {% for v in c.variables %}
+        <tr><td>{{ v.nombre }}</td><td>{{ v.tipo }}</td><td class="num">{{ v.faltantes }}</td>
+          <td class="num">{{ v.unicos }}</td><td class="num">{{ v.imputados }}</td><td>{{ v.estado }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if c.excluidas_multivariado %}
+    <p class="aviso">Columnas con más de 40% de faltantes, excluidas de atípicos multivariados y
+      agrupamiento: {{ c.excluidas_multivariado | join(", ") }}.</p>
+    {% endif %}
+    <h4>Registro de limpieza</h4>
+    {% if c.limpieza %}
+    <ul>{% for paso in c.limpieza %}<li>{{ paso }}</li>{% endfor %}</ul>
+    {% else %}<p class="vacio">No fue necesario aplicar transformaciones.</p>{% endif %}
+    {% if c.ajustes %}
+    <h4>Ajustes aplicados por el usuario</h4>
+    <ul>{% for a in c.ajustes %}<li>{{ a }}</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+
+  <div id="ds-{{ ds.indice }}-variables">
+    <h3>Variables</h3>
+    {% for v in ds.variables %}
+    <h4>{{ v.nombre }} <span class="origen">({{ v.tipo }})</span></h4>
+    <div class="variable">
+      <table>
+        <tbody>{% for k, valor in v.estadisticas %}<tr><th>{{ k }}</th><td class="num">{{ valor }}</td></tr>{% endfor %}</tbody>
+      </table>
+      <div>{{ grafico(v.figura) }}</div>
+    </div>
+    {% else %}
+    <p class="vacio">No hay variables analizables.</p>
+    {% endfor %}
+  </div>
+
+  <div id="ds-{{ ds.indice }}-relaciones">
+    <h3>Relaciones</h3>
+    {% set rel = ds.relaciones %}
+    {% if rel %}
+      {% if rel.omitido %}<p class="aviso">{{ rel.omitido }}</p>{% endif %}
+      {{ grafico(rel.mapa) }}
+      {% for b in rel.bloques %}
+      <h4>{{ b.titulo }}</h4>
+      {% if b.filas %}
+      <div class="tabla-ancha">
+      <table>
+        <thead><tr><th>Variable A</th><th>Variable B</th><th>Coeficiente</th><th>Valor</th>
+          <th>Fuerza</th><th>p ajustado</th><th>Filas usadas</th></tr></thead>
+        <tbody>
+        {% for f in b.filas %}
+          <tr><td>{{ f.a }}</td><td>{{ f.b }}</td><td>{{ f.medida }}</td><td class="num">{{ f.valor }}</td>
+            <td>{{ f.fuerza }}</td><td class="num">{{ f.p }}</td><td class="num">{{ f.n }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% for fig in b.figuras %}{{ grafico(fig) }}{% endfor %}
+      {% else %}
+      <p class="vacio">No se encontraron relaciones relevantes de este tipo.</p>
+      {% endif %}
+      {% endfor %}
+    {% else %}
+    <p class="vacio">No se calcularon relaciones para este dataset.</p>
+    {% endif %}
+  </div>
+
+  <div id="ds-{{ ds.indice }}-atipicos">
+    <h3>Atípicos</h3>
+    {% set at = ds.atipicos %}
+    {% if at %}
+      {% if at.omitido %}<p class="aviso">{{ at.omitido }}</p>{% endif %}
+      {% if at.por_variable %}
+      <table>
+        <thead><tr><th>Variable</th>{% for m in at.metodos %}<th>{{ m }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for f in at.por_variable %}
+          <tr><td>{{ f.variable }}</td>{% for v in f.valores %}<td class="num">{{ v }}</td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% for fig in at.figuras %}{{ grafico(fig) }}{% endfor %}
+      {% if at.alta %}
+      <h4>Registros atípicos de alta confianza
+        {% if at.alta_total > at.alta | length %}(primeros {{ at.alta | length }} de {{ at.alta_total }}){% endif %}</h4>
+      <div class="tabla-ancha">
+      <table>
+        <thead><tr><th>Fila</th><th>Métodos</th><th>Puntaje IF</th>{% for col in at.columnas %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for a in at.alta %}
+          <tr><td class="num">{{ a.fila }}</td><td>{{ a.metodos }}</td><td class="num">{{ a.puntaje }}</td>
+            {% for v in a.valores %}<td>{{ v }}</td>{% endfor %}</tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+      {% endif %}
+    {% else %}
+    <p class="vacio">No se evaluaron atípicos para este dataset.</p>
+    {% endif %}
+  </div>
+
+  <div id="ds-{{ ds.indice }}-grupos">
+    <h3>Grupos</h3>
+    {% for g in ds.grupos %}
+    <h4>{{ g.etiqueta }}: {{ g.metodo }}</h4>
+    <p class="meta">{{ g.n_grupos }} grupos · silhouette {{ g.silhouette }} · criterio: {{ g.criterio }}
+      · parámetros: {{ g.parametros }} · variables: {{ g.variables }}{% if g.muestreado %} · ajustado sobre una muestra{% endif %}</p>
+    {{ grafico(g.figura) }}
+    <div class="tarjetas">
+      {% for t in g.grupos %}
+      <div class="tarjeta"><strong>{{ t.titulo }}</strong> · {{ t.tamano }} registros ({{ t.porcentaje }})
+        {% if t.lineas %}<ul>{% for l in t.lineas %}<li>{{ l }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="vacio">{{ ds.grupos_omitido or "No se calcularon grupos para este dataset." }}</p>
+    {% endfor %}
+  </div>
+
+  <div id="ds-{{ ds.indice }}-avisos">
+    <h3>Avisos</h3>
+    {% if ds.avisos %}
+    <ul>{% for a in ds.avisos %}<li>{{ a }}</li>{% endfor %}</ul>
+    {% else %}<p class="vacio">Sin avisos.</p>{% endif %}
+  </div>
+</section>
+{% endfor %}
+
+<section id="metodologia">
+  <h2>Metodología</h2>
+  <ul>{% for m in metodologia %}<li>{{ m }}</li>{% endfor %}</ul>
+</section>
+
+{% if errores %}
+<section id="errores">
+  <h2>Errores de archivo</h2>
+  <ul>{% for e in errores %}<li>{{ e }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+</div>
+</body>
+</html>
