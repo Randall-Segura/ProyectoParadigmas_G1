@@ -156,8 +156,9 @@ def convertir(serie: pd.Series, tipo: TipoVariable) -> tuple[pd.Series, Transfor
         if pd.api.types.is_bool_dtype(serie):
             nueva = serie.astype("boolean")
         else:
-            norm = serie.map(lambda v: None if pd.isna(v) else _normalizar_bool(str(v)))
-            nueva = norm.map(lambda v: None if v is None else v in _VERDADEROS).astype("boolean")
+            nueva = serie.map(
+                lambda v: pd.NA if pd.isna(v) else _normalizar_bool(str(v)) in _VERDADEROS
+            ).astype("boolean")
     elif tipo is TipoVariable.CATEGORICA:
         if pd.api.types.is_numeric_dtype(serie) and _es_entera(serie.dropna()):
             nueva = serie.map(lambda v: None if pd.isna(v) else str(int(v))).astype("string")

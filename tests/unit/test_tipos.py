@@ -47,6 +47,22 @@ def test_detecta_logicas(valores):
     assert detectar_tipo(pd.Series(valores * 20)) is TipoVariable.LOGICA
 
 
+@pytest.mark.parametrize("dtype", ["object", "str"])
+def test_logica_conserva_vacios(dtype):
+    serie = pd.Series(["sí", None, "no", "sí", None] * 10, dtype=dtype)
+    convertida, _ = convertir(serie, TipoVariable.LOGICA)
+    assert convertida.isna().sum() == 20
+    assert convertida.dropna().tolist() == [True, False, True] * 10
+
+
+def test_logica_vacios_tras_leer_csv(escribir_csv):
+    df = pd.DataFrame({"activo": ["sí", "no", None, "sí"] * 25, "x": range(100)})
+    ds = cargar(escribir_csv(df))[0][0]
+    tipar_dataset(ds, Ajustes())
+    assert ds.variable("activo").tipo_final is TipoVariable.LOGICA
+    assert ds.datos_limpios["activo"].isna().sum() == 25
+
+
 def test_fechas_en_varios_formatos():
     assert (
         detectar_tipo(pd.Series(["2024-01-15", "2024-02-20", "2024-03-05"] * 10))

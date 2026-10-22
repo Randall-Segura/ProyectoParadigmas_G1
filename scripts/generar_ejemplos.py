@@ -11,6 +11,10 @@ Uso: uv run python scripts/generar_ejemplos.py
 
 from __future__ import annotations
 
+import io
+import re
+import zipfile
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +22,7 @@ import pandas as pd
 
 SEMILLA = 42
 DESTINO = Path(__file__).resolve().parent.parent / "datos" / "ejemplos"
+FECHA_FIJA = datetime(2026, 1, 1)
 
 
 def clientes(rng: np.random.Generator) -> pd.DataFrame:
@@ -102,10 +107,34 @@ def main() -> None:
         DESTINO / "consumo_electrico.csv", sep=";", decimal=",", index=False
     )
     for mes in (1, 2, 3):
-        ventas_mes(rng, mes).to_excel(
-            DESTINO / f"ventas_2026_{mes:02d}.xlsx", index=False, sheet_name="ventas"
-        )
+        guardar_excel(ventas_mes(rng, mes), DESTINO / f"ventas_2026_{mes:02d}.xlsx", "ventas")
     print(f"Datasets de ejemplo generados en {DESTINO}")
+
+
+def guardar_excel(df: pd.DataFrame, ruta: Path, hoja: str) -> None:
+    """Escribe un .xlsx idéntico byte a byte en cada ejecución.
+
+    Excel guarda la fecha de creación en sus propiedades y en cada entrada del zip; se fijan
+    ambas para que regenerar los ejemplos no deje archivos modificados en git.
+    """
+    with pd.ExcelWriter(ruta, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name=hoja)
+        writer.book.properties.created = FECHA_FIJA
+    contenido = io.BytesIO(ruta.read_bytes())
+    # openpyxl pone la fecha actual en "modified" al guardar; se reemplaza por la fija.
+    fecha_xml = FECHA_FIJA.strftime("%Y-%m-%dT%H:%M:%SZ").encode()
+    patron_modificado = re.compile(rb"(<dcterms:modified[^>]*>)[^<]*(</dcterms:modified>)")
+    with (
+        zipfile.ZipFile(contenido) as origen,
+        zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as destino,
+    ):
+        for entrada in origen.infolist():
+            info = zipfile.ZipInfo(entrada.filename, date_time=FECHA_FIJA.timetuple()[:6])
+            info.compress_type = zipfile.ZIP_DEFLATED
+            datos = origen.read(entrada.filename)
+            if entrada.filename == "docProps/core.xml":
+                datos = patron_modificado.sub(rb"\g<1>" + fecha_xml + rb"\g<2>", datos)
+            destino.writestr(info, datos)
 
 
 if __name__ == "__main__":
