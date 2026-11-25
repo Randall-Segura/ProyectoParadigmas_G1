@@ -9,15 +9,6 @@ exporta el reporte en HTML o PDF.
 
 - [uv](https://docs.astral.sh/uv/) (instala Python 3.12 y las dependencias)
 
-Si no tiene uv, cualquier Python sirve para instalarlo:
-
-```bash
-python -m pip install --user uv
-```
-
-Si después el comando `uv` no se reconoce (su carpeta no está en el PATH), use `python -m uv`
-en lugar de `uv` en todos los comandos de abajo.
-
 ## Instalación
 
 ```bash
@@ -25,15 +16,13 @@ uv sync
 uv run python scripts/generar_ejemplos.py
 ```
 
-Para exportar a PDF (opcional):
+El PDF es opcional. Sin instalar nada más, abra el reporte HTML en el navegador y use
+Imprimir → Guardar como PDF. Para que `--pdf` lo genere directamente:
 
 ```bash
 uv sync --extra pdf
 uv run playwright install chromium
 ```
-
-Si Windows bloquea `playwright.exe` ("Una directiva de Control de aplicaciones bloqueó este
-archivo"), use `uv run python -m playwright install chromium`.
 
 ## Uso
 
@@ -43,9 +32,7 @@ Dashboard en `http://localhost:8501`:
 uv run autoeda dashboard
 ```
 
-Se abre el navegador automáticamente (`--sin-navegador` para evitarlo, `--puerto N` para otro
-puerto). En la pantalla de inicio se suben uno o varios CSV/Excel, o se abre uno de los
-ejemplos incluidos.
+En la pantalla de inicio se suben uno o varios CSV/Excel, o se abre uno de los ejemplos.
 
 Línea de comandos:
 
