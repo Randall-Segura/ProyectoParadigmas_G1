@@ -53,3 +53,16 @@ def test_imputacion_solo_en_matriz_multivariada(df_correlacion, escribir_csv):
     assert ds.variable("ventas").n_imputados == 100
     assert any(p.accion == "imputar_mediana" for p in pasos)
     assert matriz["ventas"].iloc[0] == ds.datos_limpios["ventas"].median()
+
+
+def test_registro_de_relleno_con_unidad_en_el_encabezado(df_correlacion, escribir_csv):
+    nombre = "ventas (USD)"
+    df = df_correlacion.rename(columns={"ventas": nombre})
+    df.loc[df.index[:3], nombre] = np.nan
+    ds = _preparar(df, escribir_csv)
+
+    _, pasos = matriz_multivariada(ds)
+    relleno = next(paso for paso in pasos if paso.accion == "imputar_mediana")
+    assert relleno.columnas == [nombre]
+    assert relleno.filas_afectadas == ds.variable(nombre).n_imputados == 3
+    assert "ventas (USD) (3)" in relleno.detalle

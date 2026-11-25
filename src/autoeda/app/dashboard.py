@@ -7,12 +7,25 @@ from __future__ import annotations
 
 import io
 import tempfile
+from html import escape
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
 from autoeda import config
+from autoeda.app.calidad import pestana_datos
+from autoeda.app.estudio import (
+    archivos_activos,
+    bienvenida,
+    cabecera,
+    ejemplos_disponibles,
+    estilos,
+    importar_archivos,
+)
+from autoeda.app.graficos import mostrar_grafico
+from autoeda.app.lectura_grafico import nombre_legible
+from autoeda.app.resumen import _pestana_resumen
 from autoeda.hallazgos import id_figura_grupos, id_figura_relacion, variables_con_atipicos
 from autoeda.modelos import (
     Ajustes,
@@ -35,7 +48,6 @@ from autoeda.relaciones import relevantes
 from autoeda.reporte.html import generar_html
 from autoeda.reporte.pdf import INSTRUCCIONES, exportar_pdf, pdf_disponible
 
-CARPETA_EJEMPLOS = Path(__file__).resolve().parents[3] / "datos" / "ejemplos"
 TIPOS = list(TipoVariable)
 ETIQUETA_A_TIPO = {t.etiqueta: t for t in TIPOS}
 
@@ -71,6 +83,7 @@ def _desde_clave(clave: tuple) -> dict[str, Ajustes]:
 
 @st.cache_data(show_spinner=False, max_entries=64)
 def _analizar_archivo(nombre: str, contenido: bytes, clave_ajustes: tuple) -> ResultadoAnalisis:
+    """Almacena el análisis y las figuras para las vistas y la exportación."""
     archivo = io.BytesIO(contenido)
     archivo.name = nombre
     return analizar(archivo, _desde_clave(clave_ajustes))
@@ -80,7 +93,7 @@ def _pertenece(dataset: str, archivo: str) -> bool:
     return dataset == archivo or dataset.startswith(f"{archivo} › ")
 
 
-def _analizar_todo(archivos: list[tuple[str, bytes]]) -> tuple[list[ResultadoDataset], list]:
+def _analizar_archivos(archivos: list[tuple[str, bytes]]) -> tuple[list[ResultadoDataset], list]:
     ajustes: dict[str, Ajustes] = st.session_state.setdefault("ajustes", {})
     resultados, errores = [], []
     for nombre, contenido in archivos:
@@ -90,12 +103,13 @@ def _analizar_todo(archivos: list[tuple[str, bytes]]) -> tuple[list[ResultadoDat
                 r = _analizar_archivo(nombre, contenido, _clave_ajustes(propios))
             except ValueError as e:
                 st.error(f"Ajustes no válidos para {nombre}: {e}")
+                versiones = st.session_state.setdefault("version_ajustes", {})
                 for d in propios:
                     ajustes.pop(d, None)
+                    versiones[d] = versiones.get(d, 0) + 1
                 r = _analizar_archivo(nombre, contenido, ())
         resultados.extend(r.resultados)
         errores.extend(r.errores_archivo)
-    resultados.extend(_resultados_apilados(archivos, ajustes))
     return resultados, errores
 
 
@@ -117,6 +131,7 @@ def _apilables(archivos: tuple[tuple[str, bytes], ...]) -> list[list[str]]:
 def _analizar_apilados(
     archivos: tuple[tuple[str, bytes], ...], grupos: tuple[tuple[str, ...], ...], clave: tuple
 ) -> list[ResultadoDataset]:
+    """Comparte el resultado y sus gráficos entre las vistas del conjunto apilado."""
     return analizar_apilados(_como_archivos(archivos), grupos, _desde_clave(clave))
 
 
@@ -134,7 +149,7 @@ def _resultados_apilados(
     for grupo in grupos_posibles:
         if tuple(grupo) in elegidos:
             continue
-        if st.sidebar.button(
+        if st.button(
             f"Apilar {len(grupo)} archivos (mismas columnas)",
             help="Une: " + ", ".join(grupo),
             key=f"apilar-{'|'.join(grupo)}",
@@ -149,18 +164,7 @@ def _resultados_apilados(
         return _analizar_apilados(clave_archivos, tuple(elegidos), _clave_ajustes(propios))
 
 
-# --- Barra lateral ------------------------------------------------------------------------
-
-
-def _archivos_cargados() -> list[tuple[str, bytes]]:
-    st.sidebar.header("1. Cargar archivos")
-    subidos = st.sidebar.file_uploader(
-        "CSV o Excel (uno o varios)", type=["csv", "xlsx", "xls"], accept_multiple_files=True
-    )
-    if subidos:
-        st.session_state.pop("ejemplos", None)
-        return [(f.name, f.getvalue()) for f in subidos]
-    return st.session_state.get("ejemplos", [])
+# --- Controles del análisis ---------------------------------------------------------------
 
 
 def _panel_ajustes(r: ResultadoDataset) -> None:
@@ -171,7 +175,8 @@ def _panel_ajustes(r: ResultadoDataset) -> None:
     versiones: dict[str, int] = st.session_state.setdefault("version_ajustes", {})
     sufijo = f"{ds.nombre}-{versiones.get(ds.nombre, 0)}"
 
-    with st.sidebar.expander("3. Ajustes (opcional)", expanded=False):
+    with st.container(key="ajustes-campos"):
+        st.subheader("Ajustes avanzados")
         st.caption("El análisis es automático. Estos controles solo corrigen casos puntuales.")
         tabla = pd.DataFrame(
             {
@@ -219,8 +224,13 @@ def _panel_ajustes(r: ResultadoDataset) -> None:
             k_grupos=None if k_elegido == "Automático" else int(k_elegido),
         )
         if _clave_ajustes({ds.nombre: nuevo}) != _clave_ajustes({ds.nombre: actual}):
-            ajustes[ds.nombre] = nuevo
-            st.rerun()
+            try:
+                nuevo.validar(list(ds.datos_originales.columns), ds.filas_originales)
+            except ValueError as error:
+                st.error(str(error))
+            else:
+                ajustes[ds.nombre] = nuevo
+                st.rerun()
 
         if st.button("Restablecer automático", disabled=actual.vacio, key=f"reset-{sufijo}"):
             ajustes.pop(ds.nombre, None)
@@ -229,55 +239,38 @@ def _panel_ajustes(r: ResultadoDataset) -> None:
 
 
 def _panel_exportar(resultados: list[ResultadoDataset], errores: list) -> None:
-    """Genera el reporte bajo demanda (es pesado) y ofrece descargarlo."""
-    st.sidebar.header("4. Exportar")
-    firma = (
-        tuple(r.dataset.nombre for r in resultados),
-        _clave_ajustes(st.session_state.get("ajustes", {})),
+    """Cada descarga se prepara al pulsarla, con los datos de la vista actual."""
+    if len(resultados) > 1:
+        st.caption(f"El reporte incluye los {len(resultados)} conjuntos analizados.")
+    analisis = ResultadoAnalisis(
+        resultados=resultados, errores_archivo=errores, version=version_paquete()
     )
-    if st.session_state.get("reporte_firma") != firma:
-        st.session_state.pop("reporte_html", None)
-        st.session_state.pop("reporte_pdf", None)
-        st.session_state["reporte_firma"] = firma
 
-    def _analisis() -> ResultadoAnalisis:
-        return ResultadoAnalisis(
-            resultados=resultados, errores_archivo=errores, version=version_paquete()
-        )
+    def como_pdf() -> bytes:
+        with tempfile.TemporaryDirectory() as carpeta:
+            return exportar_pdf(analisis, Path(carpeta) / "reporte.pdf").read_bytes()
 
-    if "reporte_html" not in st.session_state:
-        if st.sidebar.button("Generar reporte HTML", width="stretch"):
-            with st.spinner("Generando reporte…"):
-                st.session_state["reporte_html"] = generar_html(_analisis()).encode("utf-8")
-            st.rerun()
-    else:
-        st.sidebar.download_button(
-            "Descargar reporte HTML",
-            st.session_state["reporte_html"],
-            file_name="reporte_autoeda.html",
-            mime="text/html",
-            width="stretch",
-        )
-
+    st.download_button(
+        "Descargar HTML",
+        data=lambda: generar_html(analisis),
+        file_name="reporte_autoeda.html",
+        mime="text/html",
+        icon=":material/download:",
+        on_click="ignore",
+        width="stretch",
+    )
     disponible = pdf_disponible()
-    if "reporte_pdf" in st.session_state:
-        st.sidebar.download_button(
-            "Descargar PDF",
-            st.session_state["reporte_pdf"],
-            file_name="reporte_autoeda.pdf",
-            mime="application/pdf",
-            width="stretch",
-        )
-    elif st.sidebar.button(
-        "Generar PDF",
+    st.download_button(
+        "Descargar PDF",
+        data=como_pdf,
+        file_name="reporte_autoeda.pdf",
+        mime="application/pdf",
+        icon=":material/download:",
         disabled=not disponible,
         help=None if disponible else INSTRUCCIONES,
+        on_click="ignore",
         width="stretch",
-    ):
-        with st.spinner("Generando PDF…"), tempfile.TemporaryDirectory() as carpeta:
-            ruta = exportar_pdf(_analisis(), Path(carpeta) / "reporte.pdf")
-            st.session_state["reporte_pdf"] = ruta.read_bytes()
-        st.rerun()
+    )
 
 
 # --- Pestañas -----------------------------------------------------------------------------
@@ -285,68 +278,6 @@ def _panel_exportar(resultados: list[ResultadoDataset], errores: list) -> None:
 
 def _hallazgos_de(r: ResultadoDataset, figura_id: str) -> list[str]:
     return [h.texto for h in r.hallazgos if h.figura_id == figura_id]
-
-
-def _pestana_resumen(r: ResultadoDataset) -> None:
-    ds = r.dataset
-    duplicados = next(
-        (t.filas_afectadas for t in ds.registro_limpieza if t.accion == "eliminar_duplicados"), 0
-    )
-    celdas = ds.datos_limpios.size or 1
-    pct_faltantes = ds.datos_limpios.isna().sum().sum() / celdas * 100
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Filas", f"{ds.filas_originales:,}".replace(",", "."))
-    c2.metric("Columnas", len(ds.variables))
-    c3.metric("Celdas faltantes", f"{pct_faltantes:.1f}%")
-    c4.metric("Duplicados eliminados", duplicados)
-
-    st.subheader("Resumen ejecutivo")
-    if r.resumen_ejecutivo:
-        st.markdown("\n".join(f"{i}. {h.texto}" for i, h in enumerate(r.resumen_ejecutivo, 1)))
-    else:
-        st.info("No se encontraron hallazgos destacados en este dataset.")
-    for aviso in r.avisos:
-        st.warning(f"**{aviso.seccion}:** {aviso.mensaje}")
-
-
-def _estado_variable(v) -> str:
-    if v.excluida:
-        return f"Excluida: {v.motivo_exclusion}"
-    if v.tipo_final is TipoVariable.NUMERICA and not v.apta_multivariado:
-        return "Fuera de técnicas multivariadas (> 40% faltantes)"
-    return "Analizada"
-
-
-def _pestana_datos(r: ResultadoDataset) -> None:
-    ds = r.dataset
-    st.subheader("Variables")
-    st.dataframe(
-        pd.DataFrame(
-            [
-                {
-                    "Variable": v.nombre,
-                    "Tipo": v.tipo_final.etiqueta
-                    + ("" if v.tipo_final is v.tipo_detectado else " (ajustado)"),
-                    "% faltantes": round(v.pct_faltantes, 1),
-                    "Valores únicos": v.n_unicos,
-                    "Celdas rellenadas": v.n_imputados,
-                    "Estado": _estado_variable(v),
-                }
-                for v in ds.variables
-            ]
-        ),
-        hide_index=True,
-        width="stretch",
-    )
-
-    st.subheader("Registro de limpieza")
-    if ds.registro_limpieza:
-        st.markdown("\n".join(f"- {t.detalle}" for t in ds.registro_limpieza))
-    else:
-        st.write("No fue necesario aplicar transformaciones.")
-
-    st.subheader("Vista previa (20 filas)")
-    st.dataframe(ds.datos_originales.head(20), width="stretch")
 
 
 def _tabla_estadisticas(e) -> pd.DataFrame:
@@ -389,17 +320,26 @@ def _pestana_variables(r: ResultadoDataset) -> None:
     if not activas:
         st.info("No hay variables analizables.")
         return
-    for i, v in enumerate(activas):
-        with st.expander(f"{v.nombre} — {v.tipo_final.etiqueta}", expanded=i < 2):
-            for texto in _hallazgos_de(r, f"var-{v.nombre}"):
-                st.markdown(f"**{texto}**")
-            izquierda, derecha = st.columns([2, 3])
-            izquierda.dataframe(
-                _tabla_estadisticas(v.estadisticas), hide_index=True, width="stretch"
-            )
-            figura = r.figura(f"var-{v.nombre}")
-            if figura:
-                derecha.plotly_chart(figura.figura, width="stretch", key=f"fig-{v.nombre}")
+    nombre = st.selectbox(
+        "Variable",
+        [v.nombre for v in activas],
+        format_func=nombre_legible,
+        key=f"variable-activa-{r.dataset.nombre}",
+        width=380,
+    )
+    variable = r.dataset.variable(nombre)
+    figura = r.figura(f"var-{nombre}")
+    if figura:
+        principal, detalle = st.columns([1.8, 1], gap="medium")
+        with principal:
+            mostrar_grafico(r, figura, clave="variable")
+    else:
+        detalle = st.container()
+    with detalle:
+        st.subheader("Estadísticas")
+        st.dataframe(_tabla_estadisticas(variable.estadisticas), hide_index=True, width="stretch")
+        for texto in _hallazgos_de(r, f"var-{nombre}"):
+            st.write(texto)
 
 
 NOMBRE_MEDIDA = {
@@ -432,9 +372,9 @@ def _figura_con_hallazgo(r: ResultadoDataset, figura_id: str) -> None:
     figura = r.figura(figura_id)
     if figura is None:
         return
+    mostrar_grafico(r, figura, clave=f"detalle-{figura_id}")
     for texto in _hallazgos_de(r, figura_id):
-        st.markdown(f"**{texto}**")
-    st.plotly_chart(figura.figura, width="stretch", key=f"fig-{figura_id}")
+        st.caption(texto)
 
 
 def _pestana_relaciones(r: ResultadoDataset) -> None:
@@ -452,7 +392,6 @@ def _pestana_relaciones(r: ResultadoDataset) -> None:
         (TipoRelacion.TEMPORAL, "Tendencias en el tiempo"),
     ]
     if r.figura("mapa-calor"):
-        st.subheader("Mapa de calor")
         _figura_con_hallazgo(r, "mapa-calor")
 
     for tipo, titulo in secciones:
@@ -575,59 +514,117 @@ def _pestana_grupos(r: ResultadoDataset) -> None:
 # --- Página -------------------------------------------------------------------------------
 
 
-def _bienvenida() -> None:
-    st.title("Análisis exploratorio automatizado")
-    st.write(
-        "Cargue uno o varios archivos **CSV** o **Excel** en la barra lateral. El sistema "
-        "detecta los tipos de variables, limpia los datos y genera estadísticas, gráficos y "
-        "hallazgos sin que tenga que configurar nada."
-    )
-    ejemplos = sorted(CARPETA_EJEMPLOS.glob("*.*")) if CARPETA_EJEMPLOS.exists() else []
-    if ejemplos and st.button("Probar con los datos de ejemplo"):
-        st.session_state["ejemplos"] = [(p.name, p.read_bytes()) for p in ejemplos]
-        st.rerun()
-    elif not ejemplos:
-        st.caption("Para crear datos de ejemplo: `uv run python scripts/generar_ejemplos.py`")
+def _quitar_archivo(nombre: str) -> None:
+    restantes = [(n, b) for n, b in st.session_state.archivos_usuario if n != nombre]
+    st.session_state.archivos_usuario = restantes
+    if not restantes:
+        st.session_state.vista = "inicio"
+
+
+def _resultados(archivos: list[tuple[str, bytes]], titulo: str) -> None:
+    st.html(Path(__file__).with_name("resumen.css"))
+    usuario = st.session_state.coleccion == "usuario"
+    titulo = archivos[0][0] if usuario and len(archivos) == 1 else titulo
+    if len(archivos) == 1:
+        origen = "Archivo importado" if usuario else f"Ejemplo · {archivos[0][0]}"
+    else:
+        origen = f"{len(archivos)} archivos " + ("importados" if usuario else "de ejemplo")
+
+    with st.container(
+        key="resultado-cabecera",
+        horizontal=True,
+        horizontal_alignment="distribute",
+        vertical_alignment="center",
+        gap="small",
+    ):
+        st.html(
+            f'<div class="ae-resultado-titulo"><h1>{escape(titulo)}</h1>'
+            f"<p>{escape(origen)}</p></div>",
+            width="content",
+        )
+        acciones = st.container(key="resultado-acciones", horizontal=True, width="content")
+        archivos_panel = acciones.popover("Archivos")
+    resultados, errores = _analizar_archivos(archivos)
+    with archivos_panel:
+        st.subheader("Archivos de origen")
+        for nombre, contenido in archivos:
+            kb = f"{len(contenido) / 1024:.1f}".replace(".", ",")
+            st.html(
+                f'<div class="ae-archivo-fuente"><strong>{escape(nombre)}</strong>'
+                f"<span>{kb} KiB</span></div>"
+            )
+            if usuario:
+                st.button(
+                    "Quitar archivo",
+                    icon=":material/remove_circle_outline:",
+                    type="tertiary",
+                    key=f"quitar-{nombre}",
+                    on_click=_quitar_archivo,
+                    args=(nombre,),
+                )
+        resultados.extend(_resultados_apilados(archivos, st.session_state["ajustes"]))
+
+    nombres = [r.dataset.nombre for r in resultados]
+    elegido = st.session_state.pop("origen_elegido", None)
+    preferido = next((n for n in nombres if elegido and _pertenece(n, elegido)), None)
+    if preferido:
+        st.session_state.dataset_activo = preferido
+    elif st.session_state.get("dataset_activo") not in nombres:
+        st.session_state.pop("dataset_activo", None)
+
+    for error in errores:
+        st.error(f"**{error.dataset}** · {error.mensaje}")
+    if not nombres:
+        st.info("Ninguno de los archivos se pudo analizar.")
+        if st.button("Importar otros archivos", icon=":material/upload:"):
+            importar_archivos()
+        return
+
+    if len(nombres) > 1:
+        with st.container(key="selector-dataset"):
+            activo = st.selectbox("Conjunto de datos", nombres, key="dataset_activo", width=440)
+    else:
+        activo = nombres[0]
+
+    r = resultados[nombres.index(activo)]
+    with acciones.popover("Ajustes"):
+        _panel_ajustes(r)
+    with acciones.popover("Exportar", type="primary"):
+        _panel_exportar(resultados, errores)
+
+    secciones = {
+        "Resumen": _pestana_resumen,
+        "Datos y calidad": pestana_datos,
+        "Variables": _pestana_variables,
+        "Relaciones": _pestana_relaciones,
+        "Atípicos": _pestana_atipicos,
+        "Grupos": _pestana_grupos,
+    }
+    pestanas = st.tabs(list(secciones), key="pestana_activa", on_change="rerun")
+    for pestana, mostrar in zip(pestanas, secciones.values(), strict=True):
+        if pestana.open:
+            with pestana:
+                mostrar(r)
 
 
 def main() -> None:
     """Dibuja la página completa del dashboard."""
-    st.set_page_config(page_title="autoeda — Análisis exploratorio", page_icon="📊", layout="wide")
-    archivos = _archivos_cargados()
-    if not archivos:
-        _bienvenida()
-        return
-
-    resultados, errores = _analizar_todo(archivos)
-    for error in errores:
-        st.error(f"**{error.dataset}:** {error.mensaje}")
-    if not resultados:
-        st.info("Ninguno de los archivos pudo analizarse.")
-        return
-
-    st.sidebar.header("2. Dataset activo")
-    nombres = [r.dataset.nombre for r in resultados]
-    activo = st.sidebar.selectbox("Dataset", nombres, label_visibility="collapsed")
-    r = resultados[nombres.index(activo)]
-    _panel_ajustes(r)
-    _panel_exportar(resultados, errores)
-
-    st.title(r.dataset.nombre)
-    resumen, datos, variables, relaciones, atipicos, grupos = st.tabs(
-        ["Resumen", "Datos y calidad", "Variables", "Relaciones", "Atípicos", "Grupos"]
+    st.set_page_config(
+        page_title="autoeda · Estudio de datos",
+        page_icon=":material/bar_chart:",
+        layout="wide",
     )
-    with resumen:
-        _pestana_resumen(r)
-    with datos:
-        _pestana_datos(r)
-    with variables:
-        _pestana_variables(r)
-    with relaciones:
-        _pestana_relaciones(r)
-    with atipicos:
-        _pestana_atipicos(r)
-    with grupos:
-        _pestana_grupos(r)
+    estilos()
+    ejemplos = ejemplos_disponibles()
+    archivos = archivos_activos(ejemplos) if st.session_state.get("vista") == "analisis" else []
+    cabecera(inicio=not archivos)
+    if archivos:
+        titulo = next(
+            (e.titulo for e in ejemplos if e.clave == st.session_state.coleccion), "Mis archivos"
+        )
+        _resultados(archivos, titulo)
+    else:
+        bienvenida(ejemplos)
 
 
 main()

@@ -91,24 +91,23 @@ def matriz_multivariada(dataset: Dataset) -> tuple[pd.DataFrame, list[Transforma
             )
         )
 
-    imputadas = []
+    imputadas: dict[str, int] = {}
     for columna in columnas:
         faltantes = int(matriz[columna].isna().sum())
         dataset.variable(columna).n_imputados = faltantes
         if faltantes:
             matriz[columna] = matriz[columna].fillna(matriz[columna].median())
-            imputadas.append(f"{columna} ({faltantes})")
+            imputadas[columna] = faltantes
     if imputadas:
+        detalle = ", ".join(f"{nombre} ({n})" for nombre, n in imputadas.items())
         pasos.append(
             Transformacion(
                 accion="imputar_mediana",
-                columnas=[c.split(" (")[0] for c in imputadas],
-                filas_afectadas=sum(
-                    dataset.variable(c.split(" (")[0]).n_imputados for c in imputadas
-                ),
+                columnas=list(imputadas),
+                filas_afectadas=sum(imputadas.values()),
                 detalle=(
                     "Para técnicas multivariadas se rellenaron celdas vacías con la mediana: "
-                    f"{', '.join(imputadas)}."
+                    f"{detalle}."
                 ),
             )
         )
