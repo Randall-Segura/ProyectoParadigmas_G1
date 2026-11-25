@@ -108,3 +108,23 @@ def test_cli_crea_carpeta_de_salida(df_tipos_mixtos, escribir_csv, tmp_path):
     destino = tmp_path / "carpeta" / "nueva" / "r.html"
     assert main(["analizar", str(escribir_csv(df_tipos_mixtos)), "-o", str(destino)]) == 0
     assert destino.exists()
+
+
+def test_encabezado_con_html_no_rompe_los_graficos(escribir_csv, tmp_path):
+    import pandas as pd
+
+    columna = "x</script><img src=1 onerror=alert(1)>"
+    df = pd.DataFrame({columna: [1.0, 2, 3, 4, 5, 6], "y": [2.0, 4, 5, 9, 9, 12]})
+    html = exportar_html(analizar(escribir_csv(df)), tmp_path / "r.html").read_text(
+        encoding="utf-8"
+    )
+    # Cada <script> se cierra una sola vez: el encabezado no termina ningún bloque antes de tiempo.
+    assert html.count("</script>") == len(re.findall(r"<script\b", html))
+    assert "<img src=1" not in html
+
+
+def test_nombre_de_descarga_sin_caracteres_no_permitidos():
+    from autoeda.reporte.html import _nombre_descarga
+
+    assert _nombre_descarga("Distribución de a/b: <c>") == "Distribución de a b c"
+    assert _nombre_descarga("<>") == "grafico"

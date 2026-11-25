@@ -6,59 +6,196 @@
 <title>Reporte de análisis exploratorio</title>
 <style>
   :root {
-    --tinta: #1f2933; --suave: #52606d; --linea: #d9e2ec; --fondo: #ffffff;
-    --panel: #f5f7fa; --acento: #2b6cb0; --aviso: #b7791f;
+    --tinta: #1c211e;
+    --verde: #11704d;
+    --suave: #5c655f;
+    --linea: #e1e5e2;
+    --panel: #f5f7f6;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; background: var(--fondo); color: var(--tinta);
-    font: 15px/1.55 "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    margin: 0;
+    background: var(--panel);
+    color: var(--tinta);
+    font: 15px/1.55 var(--sans);
+    overflow-wrap: anywhere;
   }
-  .contenedor { max-width: 1100px; margin: 0 auto; padding: 32px 24px 64px; }
-  header { border-bottom: 3px solid var(--acento); padding-bottom: 16px; margin-bottom: 24px; }
-  h1 { margin: 0 0 6px; font-size: 28px; }
-  h2 { margin: 40px 0 12px; font-size: 22px; border-bottom: 1px solid var(--linea);
-       padding-bottom: 6px; }
-  h3 { margin: 28px 0 10px; font-size: 18px; color: var(--acento); }
-  h4 { margin: 20px 0 8px; font-size: 16px; }
-  .meta { color: var(--suave); font-size: 14px; }
-  nav { background: var(--panel); border-radius: 8px; padding: 12px 18px; margin-bottom: 24px; }
-  nav ul { margin: 6px 0 0; padding-left: 18px; }
-  nav a, a { color: var(--acento); text-decoration: none; }
-  ol.resumen li { margin: 6px 0; }
-  .origen { color: var(--suave); font-size: 13px; }
-  .hallazgo { font-weight: 600; margin: 16px 0 4px; }
-  .figura { margin: 4px 0 20px; border: 1px solid var(--linea); border-radius: 8px;
-            padding: 6px; page-break-inside: avoid; }
-  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 14px; }
-  th, td { border-bottom: 1px solid var(--linea); padding: 6px 8px; text-align: left;
-           vertical-align: top; }
+  .contenedor {
+    width: min(1100px, 100% - 48px);
+    margin: 28px auto 64px;
+    background: #fff;
+    border: 1px solid var(--linea);
+    border-radius: 16px;
+  }
+  section { scroll-margin-top: 20px; }
+  header { padding: clamp(24px, 4vw, 54px); padding-top: clamp(20px, 2.4vw, 32px); }
+  .cabecera-marca, .marca { display: flex; align-items: center; }
+  .cabecera-marca {
+    justify-content: space-between;
+    gap: 20px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--linea);
+  }
+  .marca { gap: 9px; font-size: 23px; font-weight: 720; letter-spacing: -.06em; line-height: 1; }
+  .simbolo { display: inline-flex; height: 22px; align-items: end; gap: 3px; }
+  .simbolo i { background: var(--verde); width: 4px; height: 9px; border-radius: 1px; }
+  .simbolo i:nth-child(2) { height: 15px; }
+  .simbolo i:last-child { height: 21px; }
+  .version { color: var(--suave); font-size: 12px; font-variant-numeric: tabular-nums; }
+  h1, h2, h3, h4 { line-height: 1.18; }
+  h1, h2 { font-weight: 650; letter-spacing: -.045em; }
+  h1 { margin: clamp(30px, 4vw, 54px) 0 24px; font-size: clamp(34px, 4.4vw, 54px); line-height: 1.05; text-wrap: balance; }
+  h2 { margin: 0 0 18px; font-size: clamp(25px, 2.8vw, 34px); }
+  h3 { margin: 0 0 16px; font-size: 21px; font-weight: 650; letter-spacing: -.03em; }
+  h4 { margin: 24px 0 10px; font-size: 16px; letter-spacing: -.02em; }
+  .fuentes { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 18px; font-size: 13px; }
+  .fuentes dt { color: var(--suave); }
+  .fuentes dd { margin: 0; }
+  .origen, .meta, .vacio { color: var(--suave); }
+  .origen, .meta { font-size: 13px; }
+  a { color: var(--verde); text-underline-offset: 3px; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible { outline: 2px solid var(--verde); outline-offset: 3px; }
+  nav { color: var(--tinta); font-size: 13px; }
+  .indice, .secciones, nav ul { display: flex; align-items: baseline; gap: 8px 20px; }
+  .indice {
+    padding: 16px clamp(20px, 4vw, 54px);
+    background: #fafbf9;
+    border-block: 1px solid var(--linea);
+  }
+  nav ul { margin: 0; padding: 0; list-style: none; flex-wrap: wrap; }
+  .secciones { margin: -10px 0 26px; }
+  nav a { text-decoration: none; }
+  main { padding: 0 clamp(20px, 4vw, 54px); }
+  main > section { padding-block: clamp(26px, 4vw, 46px); }
+  main > section + section { border-top: 1px solid var(--linea); }
+  .dataset > div[id] { padding-block: 25px; border-top: 1px solid var(--linea); }
+  .dataset > div:last-child { padding-bottom: 0; }
+  ol.resumen { margin: 0; padding-left: 1.8em; max-width: 86ch; }
+  ol.resumen li { padding: 8px 0 8px 10px; }
+  ol.resumen li::marker { color: var(--suave); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .figura {
+    --alto-grafico: 350px;
+    min-width: 0;
+    margin: 0 0 20px;
+    border: 1px solid var(--linea);
+    border-radius: 14px;
+    padding: 2px 5px 5px;
+    background: #fff;
+  }
+  .figura figcaption { padding: 16px 14px 0; color: var(--tinta); line-height: 1.35; }
+  .figura figcaption strong { font-size: 18px; font-weight: 620; letter-spacing: -.03em; }
+  .figura .hallazgo { margin: 6px 0 0; color: var(--suave); font-size: 13px; line-height: 1.5; }
+  .figura:focus-within .modebar { opacity: 1; }
+  .figura .modebar-btn:focus-visible { outline: 2px solid var(--verde); outline-offset: -2px; }
+  @media (pointer: coarse) {
+    .figura .modebar-btn { min-width: 30px; min-height: 28px; }
+  }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--linea); padding: 9px 11px; text-align: left; vertical-align: top; }
   th { background: var(--panel); font-weight: 600; }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   .tabla-ancha { overflow-x: auto; }
-  .metricas { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 16px; }
-  .metrica { background: var(--panel); border-radius: 8px; padding: 10px 16px; min-width: 150px; }
-  .metrica b { display: block; font-size: 22px; }
-  .aviso { border-left: 4px solid var(--aviso); background: #fffaf0; padding: 8px 12px;
-           margin: 8px 0; }
-  .variable { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr; gap: 16px;
-              align-items: start; page-break-inside: avoid; }
-  .tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-              gap: 12px; }
-  .tarjeta { border: 1px solid var(--linea); border-radius: 8px; padding: 10px 14px; }
-  .tarjeta ul { margin: 6px 0 0; padding-left: 18px; }
-  .vacio { color: var(--suave); font-style: italic; }
-  @media (max-width: 760px) { .variable { grid-template-columns: 1fr; } }
+  .tabla-calidad {
+    border: 1px solid var(--linea);
+    border-radius: 12px;
+    scrollbar-width: thin;
+  }
+  .tabla-calidad:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+  .tabla-calidad table { margin: 0; border-spacing: 0; border-collapse: separate; }
+  .tabla-calidad th, .tabla-calidad td { padding: 10px 14px; vertical-align: middle; }
+  .tabla-calidad th { background: #f1f5f2; color: #415148; font-size: 12px; line-height: 1.35; }
+  .tabla-calidad th small { display: block; font-size: 11px; font-weight: 450; }
+  .tabla-calidad tbody tr { background: #fff; }
+  .tabla-calidad tbody tr:nth-child(even) { background: #f8faf9; }
+  .tabla-calidad td { background: inherit; }
+  .tabla-calidad td:first-child { color: #20382a; font-weight: 580; }
+  .tabla-calidad tbody tr:last-child td { border-bottom: 0; }
+  @media screen and (max-width: 760px) {
+    .tabla-ancha.tabla-calidad table { min-width: 44rem; table-layout: fixed; }
+    .tabla-calidad th:first-child, .tabla-calidad td:first-child {
+      position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 var(--linea);
+    }
+    .tabla-calidad th:first-child { width: 7.2rem; }
+  }
+  .metricas {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 14px 0 20px;
+    border-block: 1px solid var(--linea);
+  }
+  .metrica { margin-block: 16px; padding-inline: 16px; color: var(--suave); font-size: 13px; }
+  .metrica + .metrica { border-left: 1px solid var(--linea); }
+  .metrica b {
+    display: block;
+    margin-bottom: 1px;
+    color: var(--tinta);
+    font-size: 30px;
+    line-height: 1.12;
+    font-weight: 600;
+    letter-spacing: -.04em;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .aviso { border-left: 2px solid #a18545; background: #faf8f2; padding: 10px 14px; margin: 12px 0; }
+  .variable { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 20px; align-items: start; }
+  .variable table { margin-top: 0; }
+  .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+  .tarjeta { border: 1px solid var(--linea); border-radius: 9px; padding: 13px 15px; }
+  .tarjeta ul { margin: 8px 0 0; padding-left: 18px; }
+  @media (max-width: 760px) {
+    .contenedor { width: min(100% - 24px, 1100px); margin: 12px auto 32px; }
+    .indice { align-items: start; flex-direction: column; }
+    .variable { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  }
+  @media (max-width: 540px) {
+    .metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .metrica { margin-block: 10px; padding-inline: 10px; }
+    .metrica:nth-child(odd) { border-left: 0; }
+    .tabla-ancha table { min-width: max-content; }
+    .tabla-ancha th, .tabla-ancha td { max-width: 35ch; }
+  }
+  @page {
+    @bottom-right {
+      content: counter(page) " / " counter(pages);
+      font: 9px sans-serif;
+      color: #5c655f;
+    }
+  }
   @media print {
+    body, header, main { background: #fff; }
     body { font-size: 12px; }
-    .contenedor { max-width: none; padding: 0; }
-    nav { display: none; }
-    section.dataset { page-break-before: always; }
-    .figura, .variable, .tarjeta, table { page-break-inside: avoid; }
-    h2, h3, h4, .hallazgo { break-after: avoid; page-break-after: avoid; }
+    .contenedor { width: min(100%, 186mm); margin: 0 auto; border: 0; }
+    header { padding: 0 0 16px; border-bottom: 1px solid var(--linea); }
+    .cabecera-marca { padding-bottom: 12px; }
+    .simbolo i { print-color-adjust: exact; }
+    h1 { margin-block: 20px 16px; font-size: 38px; }
+    h2 { margin-bottom: 12px; font-size: 25px; }
+    h3 { margin-bottom: 10px; font-size: 18px; }
+    h4 { margin-block: 14px 8px; font-size: 13px; }
+    .fuentes, .origen, .meta, td, th { font-size: 10px; }
+    .indice, .secciones, .modebar-container { display: none; }
+    main { padding: 0; }
+    main > section, .dataset > div[id] { padding-block: 12px; }
+    section.dataset { break-before: page; border-top: 0; }
+    .figura, .variable, .tarjeta, tr { break-inside: avoid; }
+    .figura figcaption { padding: 10px 9px 0; }
+    .figura figcaption strong { font-size: 14px; }
+    .figura .hallazgo { font-size: 10px; }
+    h2, h3, h4, .hallazgo { break-after: avoid; }
+    .variable { grid-template-columns: minmax(0, 28fr) minmax(0, 72fr); gap: 12px; }
+    .variable th, .variable td { padding: 5px; }
     .tabla-ancha { overflow: visible; }
-    .tabla-ancha table { font-size: 8px; }
-    .tabla-ancha th, .tabla-ancha td { padding: 3px 4px; }
+    .tabla-ancha table { width: 100%; min-width: 0; table-layout: fixed; }
+    .tabla-ancha th, .tabla-ancha td { padding: 3px 4px; font-size: 8px; }
+    .tabla-calidad { border: 0; border-radius: 0; }
+    .tabla-calidad:focus-visible { outline: 0; }
+    .tabla-calidad th, .tabla-calidad td { padding: 4px 6px; font-size: 9px; }
+    .tabla-calidad th small { font-size: 8px; }
+    .metricas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .metrica { margin-block: 8px; font-size: 10px; }
+    .metrica b { font-size: 23px; }
+    .figura { --alto-grafico: 285px; }
   }
 </style>
 <script type="text/javascript">{{ plotly_js | safe }}</script>
@@ -67,12 +204,18 @@
 <div class="contenedor">
 
 <header id="encabezado">
+  <div class="cabecera-marca">
+    <div class="marca"><span class="simbolo" aria-hidden="true"><i></i><i></i><i></i></span>autoeda.</div>
+    <span class="version">Versión {{ version }}</span>
+  </div>
   <h1>Reporte de análisis exploratorio</h1>
-  <div class="meta">Generado el {{ fecha }} con autoeda {{ version }}</div>
-  <div class="meta">Archivos analizados: {{ archivos | join(", ") }}</div>
+  <dl class="fuentes">
+    <dt>Generado el</dt><dd>{{ fecha }}</dd>
+    {% if archivos %}<dt>Datos de origen</dt><dd>{{ archivos | join(", ") }}</dd>{% endif %}
+  </dl>
 </header>
 
-<nav>
+<nav class="indice" aria-label="Contenido del reporte">
   <strong>Contenido</strong>
   <ul>
     <li><a href="#resumen">Resumen ejecutivo</a></li>
@@ -84,6 +227,7 @@
   </ul>
 </nav>
 
+<main>
 <section id="resumen">
   <h2>Resumen ejecutivo</h2>
   {% if resumen %}
@@ -99,14 +243,28 @@
 
 {% macro grafico(fig) %}
 {% if fig %}
-{% for texto in fig.hallazgos %}<p class="hallazgo">{{ texto }}</p>{% endfor %}
-<div class="figura">{{ fig.html | safe }}</div>
+<figure class="figura">
+  <figcaption>
+    <strong>{{ fig.titulo }}</strong>
+    {% for texto in fig.hallazgos %}<p class="hallazgo">{{ texto }}</p>{% endfor %}
+  </figcaption>
+  {{ fig.html | safe }}
+</figure>
 {% endif %}
 {% endmacro %}
 
 {% for ds in datasets %}
 <section class="dataset" id="ds-{{ ds.indice }}">
   <h2>{{ ds.nombre }}</h2>
+  <nav class="secciones" aria-label="Secciones de {{ ds.nombre }}">
+    <ul>
+      {% for ancla, nombre in [("calidad", "Datos y calidad"), ("variables", "Variables"),
+          ("relaciones", "Relaciones"), ("atipicos", "Atípicos"), ("grupos", "Grupos"),
+          ("avisos", "Avisos")] %}
+      <li><a href="#ds-{{ ds.indice }}-{{ ancla }}">{{ nombre }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
 
   <div id="ds-{{ ds.indice }}-calidad">
     <h3>Datos y calidad</h3>
@@ -117,14 +275,15 @@
       <div class="metrica"><b>{{ c.duplicados }}</b>duplicados eliminados</div>
       <div class="metrica"><b>{{ c.filas_limpias }}</b>filas analizadas</div>
     </div>
-    <div class="tabla-ancha">
-    <table>
-      <thead><tr><th>Variable</th><th>Tipo</th><th>% faltantes</th><th>Valores únicos</th>
-        <th>Celdas rellenadas</th><th>Estado</th></tr></thead>
+    <div class="tabla-ancha tabla-calidad" tabindex="0" role="region" aria-label="Calidad por variable de {{ ds.nombre }}">
+    <table aria-label="Calidad por variable">
+      <thead><tr><th scope="col">Variable</th><th scope="col">Tipo</th><th scope="col" class="num">Faltantes</th><th scope="col" class="num">Valores únicos</th>
+        <th scope="col" class="num">Celdas rellenadas <small>Análisis multivariado</small></th><th scope="col">Estado</th></tr></thead>
       <tbody>
       {% for v in c.variables %}
-        <tr><td>{{ v.nombre }}</td><td>{{ v.tipo }}</td><td class="num">{{ v.faltantes }}</td>
-          <td class="num">{{ v.unicos }}</td><td class="num">{{ v.imputados }}</td><td>{{ v.estado }}</td></tr>
+        <tr><td role="rowheader">{{ v.nombre }}</td><td>{{ v.tipo }}</td><td class="num">{{ v.faltantes | replace('.', ',') | replace('%', ' %') }}</td>
+          <td class="num">{{ "{:,}".format(v.unicos) | replace(",", ".") }}</td>
+          <td class="num">{{ "{:,}".format(v.imputados) | replace(",", ".") }}</td><td>{{ v.estado }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -169,8 +328,8 @@
       {% if b.filas %}
       <div class="tabla-ancha">
       <table>
-        <thead><tr><th>Variable A</th><th>Variable B</th><th>Coeficiente</th><th>Valor</th>
-          <th>Fuerza</th><th>p ajustado</th><th>Filas usadas</th></tr></thead>
+        <thead><tr><th>Variable A</th><th>Variable B</th><th>Coeficiente</th><th class="num">Valor</th>
+          <th>Fuerza</th><th class="num">p ajustado</th><th class="num">Filas usadas</th></tr></thead>
         <tbody>
         {% for f in b.filas %}
           <tr><td>{{ f.a }}</td><td>{{ f.b }}</td><td>{{ f.medida }}</td><td class="num">{{ f.valor }}</td>
@@ -195,14 +354,16 @@
     {% if at %}
       {% if at.omitido %}<p class="aviso">{{ at.omitido }}</p>{% endif %}
       {% if at.por_variable %}
+      <div class="tabla-ancha">
       <table>
-        <thead><tr><th>Variable</th>{% for m in at.metodos %}<th>{{ m }}</th>{% endfor %}</tr></thead>
+        <thead><tr><th>Variable</th>{% for m in at.metodos %}<th class="num">{{ m }}</th>{% endfor %}</tr></thead>
         <tbody>
         {% for f in at.por_variable %}
           <tr><td>{{ f.variable }}</td>{% for v in f.valores %}<td class="num">{{ v }}</td>{% endfor %}</tr>
         {% endfor %}
         </tbody>
       </table>
+      </div>
       {% endif %}
       {% for fig in at.figuras %}{{ grafico(fig) }}{% endfor %}
       {% if at.alta %}
@@ -210,7 +371,7 @@
         {% if at.alta_total > at.alta | length %}(primeros {{ at.alta | length }} de {{ at.alta_total }}){% endif %}</h4>
       <div class="tabla-ancha">
       <table>
-        <thead><tr><th>Fila</th><th>Métodos</th><th>Puntaje IF</th>{% for col in at.columnas %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+        <thead><tr><th class="num">Fila</th><th>Métodos</th><th class="num">Puntaje IF</th>{% for col in at.columnas %}<th>{{ col }}</th>{% endfor %}</tr></thead>
         <tbody>
         {% for a in at.alta %}
           <tr><td class="num">{{ a.fila }}</td><td>{{ a.metodos }}</td><td class="num">{{ a.puntaje }}</td>
@@ -265,6 +426,17 @@
 </section>
 {% endif %}
 
+</main>
 </div>
+<script>
+  // Al imprimir cambia la caja del gráfico sin que cambie la ventana del navegador.
+  function ajustarGraficos() {
+    document.querySelectorAll(".plotly-graph-div").forEach(grafico => {
+      Plotly.relayout(grafico, {autosize: true});
+    });
+  }
+  window.matchMedia("print").addEventListener("change", ajustarGraficos);
+  window.addEventListener("beforeprint", ajustarGraficos);
+</script>
 </body>
 </html>

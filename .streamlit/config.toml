@@ -1,0 +1,15 @@
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#167453"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F5F3"
+textColor = "#17221C"
+borderColor = "#DDE3DF"
+showWidgetBorder = true
+baseRadius = "0.65rem"
+buttonRadius = "0.65rem"
+font = "system-ui, sans-serif"
+headingFont = "system-ui, sans-serif"

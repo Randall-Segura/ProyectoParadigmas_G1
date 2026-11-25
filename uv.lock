@@ -93,7 +93,7 @@ requires-dist = [
     { name = "plotly", specifier = ">=5.22" },
     { name = "scikit-learn", specifier = ">=1.5" },
     { name = "scipy", specifier = ">=1.13" },
-    { name = "streamlit", specifier = ">=1.38" },
+    { name = "streamlit", specifier = ">=1.66.1" },
     { name = "xlrd", specifier = ">=2.0" },
 ]
 provides-extras = ["pdf"]

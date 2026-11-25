@@ -6,15 +6,19 @@ que se abre sin conexión. Mismo ``ResultadoAnalisis`` ⇒ mismo HTML.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
 from jinja2 import Environment, PackageLoader, select_autoescape
+from plotly.io import to_html
 from plotly.offline import get_plotlyjs
 
 from autoeda import config
+from autoeda.app.lectura_grafico import nombre_legible
 from autoeda.hallazgos import (
     id_figura_grupos,
     id_figura_relacion,
@@ -33,6 +37,7 @@ from autoeda.modelos import (
     TipoVariable,
 )
 from autoeda.relaciones import relevantes
+from autoeda.visualizacion import CONFIG_GRAFICO
 
 NOMBRE_MEDIDA = {
     "pearson": "r de Pearson",
@@ -48,7 +53,22 @@ TITULOS_RELACION = {
     TipoRelacion.TEMPORAL: "Tendencias en el tiempo",
 }
 MAX_REGISTROS_ATIPICOS = 50
-CONFIG_PLOTLY = {"displaylogo": False, "responsive": True}
+CONFIG_PLOTLY = {
+    **CONFIG_GRAFICO,
+    "responsive": True,
+    "displayModeBar": "hover",
+    "modeBarButtons": [["zoom2d", "pan2d", "resetScale2d", "toImage"]],
+}
+
+# Caracteres que no admiten los nombres de archivo. Quitarlos también impide que un encabezado
+# cierre el <script> del gráfico: Plotly no escapa la configuración al incrustarla.
+_NO_PERMITIDOS_EN_ARCHIVO = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
+
+
+def _nombre_descarga(titulo: str) -> str:
+    """Nombre seguro para la imagen que descarga el botón del gráfico."""
+    return " ".join(_NO_PERMITIDOS_EN_ARCHIVO.sub(" ", titulo).split()) or "grafico"
+
 
 _entorno = Environment(
     loader=PackageLoader("autoeda", "reporte/plantillas"),
@@ -111,14 +131,27 @@ class _Figuras:
         figura = self.r.figura(figura_id)
         if figura is None:
             return None
-        html = figura.figura.to_html(
+        especificacion = figura.figura.to_dict()
+        # El título HTML se ajusta al ancho disponible y sigue siendo legible al imprimir.
+        layout = especificacion["layout"]
+        layout.pop("title", None)
+        layout.setdefault("margin", {})["t"] = 32
+        layout["modebar"] = {"color": "#66756c", "activecolor": "#11704d"}
+        titulo = nombre_legible(figura.titulo)
+        html = to_html(
+            especificacion,
+            validate=False,
             full_html=False,
             include_plotlyjs=False,
-            div_id=f"fig-{self.indice}-{figura_id}",
-            config=CONFIG_PLOTLY,
+            div_id=f"fig-{self.indice}-{quote(figura_id, safe='')}",
+            default_height="var(--alto-grafico)",
+            config={
+                **CONFIG_PLOTLY,
+                "toImageButtonOptions": {"filename": _nombre_descarga(titulo)},
+            },
         )
         textos = [h.texto for h in self.r.hallazgos if h.figura_id == figura_id]
-        return {"html": html, "hallazgos": textos}
+        return {"titulo": titulo, "html": html, "hallazgos": textos}
 
 
 def _estado(v) -> str:

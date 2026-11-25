@@ -1,0 +1,127 @@
+.st-key-muestra-datos { min-width: 0; gap: .75rem; }
+.st-key-muestra-herramientas { gap: .55rem; justify-content: space-between; }
+.st-key-muestra-herramientas [data-testid="stTextInput"] { max-width: 22rem; }
+.st-key-muestra-herramientas > :first-child { flex: 1 1 11rem; min-width: 0; }
+.st-key-muestra-herramientas [data-testid="stPopover"] button,
+.st-key-muestra-paginas button {
+  min-height: 2.35rem;
+  color: #344c3e;
+  background: #fff;
+  border-color: #dce4de;
+  border-radius: .7rem;
+}
+[data-testid="stHtml"] .ae-muestra-hoja {
+  position: relative;
+  isolation: isolate;
+  overflow: auto;
+  max-height: 32rem;
+  border: 1px solid #d9e2db;
+  border-radius: .95rem;
+  scrollbar-width: thin;
+  scrollbar-color: #adbbb1 transparent;
+  background: #fff;
+}
+.ae-muestra-hoja:focus-visible,
+.ae-muestra-texto summary:focus-visible {
+  outline: 2px solid #197653;
+  outline-offset: 2px;
+}
+[data-testid="stHtml"] .ae-muestra-hoja table {
+  width: 100%;
+  border: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: 400 .86rem/1.45 var(--ae-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.012em;
+  color: #243229;
+}
+[data-testid="stHtml"] .ae-muestra-hoja :is(th, td) {
+  box-sizing: border-box;
+  min-width: 5.15rem;
+  max-width: 19rem;
+  padding: .68rem .85rem;
+  border: 0;
+  border-bottom: 1px solid #e8ede9;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+[data-testid="stHtml"] .ae-muestra-hoja thead th {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  background: #f4f7f4;
+  border-bottom-color: #dbe4dd;
+  color: #425548;
+  font-size: .78rem;
+  font-weight: 620;
+  vertical-align: bottom;
+}
+[data-testid="stHtml"] .ae-muestra-hoja tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--ae-ancho-fila);
+  min-width: var(--ae-ancho-fila);
+  max-width: var(--ae-ancho-fila);
+  border-right: 1px solid #e3e9e4;
+  padding-inline: .42rem;
+  background: #f8faf8;
+  color: #5d7063;
+  font-size: .78rem;
+  font-weight: 500;
+  text-align: center;
+  vertical-align: middle;
+}
+[data-testid="stHtml"] .ae-muestra-hoja tr > :nth-child(2) {
+  position: sticky;
+  z-index: 1;
+  left: var(--ae-ancho-fila);
+  max-width: 13rem;
+  background: white;
+  box-shadow: inset -1px 0 #e6ece7;
+}
+[data-testid="stHtml"] .ae-muestra-hoja thead tr > :nth-child(-n+2) {
+  z-index: 3;
+  background: #f0f5f1;
+}
+[data-testid="stHtml"] .ae-muestra-hoja tr:last-child td,
+[data-testid="stHtml"] .ae-muestra-hoja tbody tr:last-child th { border-bottom: 0; }
+[data-testid="stHtml"] .ae-muestra-hoja .ae-muestra-numero { text-align: right; min-width: 3.65rem; }
+[data-testid="stHtml"] .ae-muestra-hoja tbody tr:hover > * { background-color: #eff6f1; }
+.ae-muestra-vacio { color: #627267; font-style: italic; font-size: .79rem; }
+.ae-muestra-texto summary { cursor: pointer; color: #27563d; }
+.ae-muestra-texto[open] summary { margin-bottom: .5rem; }
+[data-testid="stHtml"] .ae-muestra-sin-resultados {
+  padding: 2.2rem 1rem;
+  margin: 0;
+  border-block: 1px solid #e0e7e1;
+  color: #506356;
+  text-align: center;
+}
+[data-testid="stHtml"] p.ae-muestra-rango { margin: 0; color: #58695e; font-size: .8rem; }
+.st-key-muestra-paginas { gap: .28rem; }
+.st-key-muestra-paginas button { width: 2.35rem; padding: 0; }
+.st-key-muestra-paginas button:disabled { background: #f5f7f5; color: #909c94; }
+@media (max-width: 600px) {
+  [data-testid="stHtml"] .ae-muestra-hoja { max-height: 24rem; }
+  [data-testid="stHtml"] .ae-muestra-hoja :is(th, td) {
+    min-width: 5.15rem;
+    max-width: 13rem;
+    padding: .62rem .64rem;
+  }
+  [data-testid="stHtml"] .ae-muestra-hoja tr > :nth-child(2) { max-width: 7rem; }
+  .st-key-muestra-herramientas { flex-wrap: nowrap; }
+  .st-key-muestra-herramientas [data-testid="stPopover"] button { padding-inline: .5rem; }
+}
+
+.st-key-muestra-paginas button [data-testid="stMarkdownContainer"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
