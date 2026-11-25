@@ -2,7 +2,7 @@
 
 autoeda analizar ARCHIVO [ARCHIVO ...] [-o SALIDA] [--pdf] [--excluir COL ...]
                  [--tipo COL=TIPO ...] [--k N] [--apilar] [--silencioso]
-autoeda dashboard [--puerto 8501]
+autoeda dashboard [--puerto 8501] [--sin-navegador]
 """
 
 from __future__ import annotations
@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+import threading
+import webbrowser
 from pathlib import Path
 
 from autoeda.modelos import Ajustes, ResultadoAnalisis, TipoVariable
@@ -67,6 +69,9 @@ def _parser() -> argparse.ArgumentParser:
 
     dashboard = sub.add_parser("dashboard", help="Abre el dashboard local en el navegador.")
     dashboard.add_argument("--puerto", type=int, default=8501)
+    dashboard.add_argument(
+        "--sin-navegador", action="store_true", help="No abre el navegador automáticamente."
+    )
     return parser
 
 
@@ -157,7 +162,12 @@ def _analizar(args: argparse.Namespace) -> int:
 
 
 def _dashboard(args: argparse.Namespace) -> int:
+    """Lanza Streamlit en modo headless (evita la pregunta de correo del primer arranque)."""
     script = Path(__file__).parent / "app" / "dashboard.py"
+    url = f"http://localhost:{args.puerto}"
+    print(f"Dashboard en {url} (Ctrl+C para detener)")
+    if not args.sin_navegador:
+        threading.Timer(3.0, webbrowser.open, args=(url,)).start()
     comando = [
         sys.executable,
         "-m",
@@ -166,6 +176,8 @@ def _dashboard(args: argparse.Namespace) -> int:
         str(script),
         "--server.port",
         str(args.puerto),
+        "--server.headless",
+        "true",
         "--browser.gatherUsageStats",
         "false",
     ]
