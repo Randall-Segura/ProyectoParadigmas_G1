@@ -6,6 +6,7 @@ que se abre sin conexión. Mismo ``ResultadoAnalisis`` ⇒ mismo HTML.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -58,6 +59,16 @@ CONFIG_PLOTLY = {
     "displayModeBar": "hover",
     "modeBarButtons": [["zoom2d", "pan2d", "resetScale2d", "toImage"]],
 }
+
+# Caracteres que no admiten los nombres de archivo. Quitarlos también impide que un encabezado
+# cierre el <script> del gráfico: Plotly no escapa la configuración al incrustarla.
+_NO_PERMITIDOS_EN_ARCHIVO = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
+
+
+def _nombre_descarga(titulo: str) -> str:
+    """Nombre seguro para la imagen que descarga el botón del gráfico."""
+    return " ".join(_NO_PERMITIDOS_EN_ARCHIVO.sub(" ", titulo).split()) or "grafico"
+
 
 _entorno = Environment(
     loader=PackageLoader("autoeda", "reporte/plantillas"),
@@ -134,7 +145,10 @@ class _Figuras:
             include_plotlyjs=False,
             div_id=f"fig-{self.indice}-{quote(figura_id, safe='')}",
             default_height="var(--alto-grafico)",
-            config={**CONFIG_PLOTLY, "toImageButtonOptions": {"filename": titulo}},
+            config={
+                **CONFIG_PLOTLY,
+                "toImageButtonOptions": {"filename": _nombre_descarga(titulo)},
+            },
         )
         textos = [h.texto for h in self.r.hallazgos if h.figura_id == figura_id]
         return {"titulo": titulo, "html": html, "hallazgos": textos}
