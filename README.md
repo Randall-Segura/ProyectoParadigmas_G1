@@ -16,8 +16,7 @@ uv sync
 uv run python scripts/generar_ejemplos.py
 ```
 
-El PDF es opcional. Sin instalar nada más, abra el reporte HTML en el navegador y use
-Imprimir → Guardar como PDF. Para que `--pdf` lo genere directamente:
+Para exportar a PDF (opcional):
 
 ```bash
 uv sync --extra pdf
@@ -31,8 +30,6 @@ Dashboard en `http://localhost:8501`:
 ```bash
 uv run autoeda dashboard
 ```
-
-En la pantalla de inicio se suben uno o varios CSV/Excel, o se abre uno de los ejemplos.
 
 Línea de comandos:
 
