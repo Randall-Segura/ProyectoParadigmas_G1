@@ -31,7 +31,6 @@ from autoeda.modelos import (
     TipoVariable,
 )
 
-LIFT_MINIMO = 1.2
 SIN_DATO = "Sin dato"
 
 
@@ -118,25 +117,62 @@ def _perfiles(dataset: Dataset, matriz: pd.DataFrame, etiquetas: np.ndarray) -> 
         grupo = Grupo(id=int(gid), tamano=tamano, porcentaje=tamano / n * 100)
         if gid != -1:
             diferencias = (matriz[mascara].mean() - medias) / desvios
-            orden = diferencias.abs().sort_values(ascending=False).index[:3]
-            grupo.perfil_numerico = [(c, float(diferencias[c])) for c in orden]
-            for variable, valores in categoricas.items():
-                proporciones = pd.Series(valores[mascara]).value_counts(normalize=True)
-                lift = (proporciones / globales[variable]).dropna()
-                if lift.empty:
-                    continue
-                categoria = lift.idxmax()
-                if lift[categoria] > LIFT_MINIMO:
-                    grupo.perfil_categorico.append(
-                        (
-                            variable,
-                            str(categoria),
-                            float(proporciones[categoria]),
-                            float(lift[categoria]),
-                        )
-                    )
+            grupo.perfil_numerico = _perfil_numerico(diferencias)
+            # Con pocos registros, un solo dato cambia las proporciones: no se comparan.
+            if tamano >= config.MIN_REGISTROS_PERFIL:
+                for variable, valores in categoricas.items():
+                    proporciones = pd.Series(valores[mascara]).value_counts(normalize=True)
+                    comun = _categoria_comun(variable, proporciones, globales[variable])
+                    if comun:
+                        grupo.perfil_categorico.append(comun)
+                    escasa = _categoria_escasa(variable, proporciones, globales[variable], tamano)
+                    if escasa:
+                        grupo.categorias_escasas.append(escasa)
         grupos.append(grupo)
     return grupos
+
+
+def _perfil_numerico(diferencias: pd.Series) -> list[tuple[str, float]]:
+    """Hasta 3 variables que más se alejan del promedio, si lo hacen de forma notable."""
+    notables = diferencias[diferencias.abs() >= config.DIF_MINIMA_PERFIL]
+    orden = notables.abs().sort_values(ascending=False).index[:3]
+    return [(c, float(notables[c])) for c in orden]
+
+
+def _categoria_comun(
+    variable: str, proporciones: pd.Series, globales: pd.Series
+) -> tuple[str, str, float, float] | None:
+    """Categoría más sobrerrepresentada en el grupo (lift > LIFT_MINIMO)."""
+    lift = (proporciones / globales).dropna()
+    if lift.empty:
+        return None
+    categoria = lift.idxmax()
+    if lift[categoria] <= config.LIFT_MINIMO:
+        return None
+    return variable, str(categoria), float(proporciones[categoria]), float(lift[categoria])
+
+
+def _categoria_escasa(
+    variable: str, proporciones: pd.Series, globales: pd.Series, tamano: int
+) -> tuple[str, str, float, float] | None:
+    """Categoría casi ausente en el grupo, en variables de 3 o más categorías.
+
+    En variables de dos categorías se deduce de la categoría común, así que no se informa.
+    Solo cuentan categorías de las que se esperarían al menos ``MIN_ESPERADOS_ESCASA``
+    registros en el grupo, para no confundir rareza global con ausencia en el grupo.
+    """
+    reales = globales.drop(SIN_DATO, errors="ignore")
+    if len(reales) < 3:
+        return None
+    candidatas = reales[reales * tamano >= config.MIN_ESPERADOS_ESCASA]
+    if candidatas.empty:
+        return None
+    en_grupo = proporciones.reindex(candidatas.index, fill_value=0.0)
+    lift = en_grupo / candidatas
+    categoria = lift.idxmin()
+    if lift[categoria] >= config.LIFT_ESCASO:
+        return None
+    return variable, str(categoria), float(en_grupo[categoria]), float(candidatas[categoria])
 
 
 def agrupar(

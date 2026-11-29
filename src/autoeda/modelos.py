@@ -338,8 +338,13 @@ class Grupo:
     id: int  # -1 = ruido (DBSCAN)
     tamano: int
     porcentaje: float
+    # (variable, diferencia en desv. est.); solo diferencias de al menos DIF_MINIMA_PERFIL
     perfil_numerico: list[tuple[str, float]] = field(default_factory=list)
+    # (variable, categoría, proporción en el grupo, lift) de la categoría más sobrerrepresentada
     perfil_categorico: list[tuple[str, str, float, float]] = field(default_factory=list)
+    # (variable, categoría, proporción en el grupo, proporción en el total) de la categoría
+    # más subrepresentada, en variables con 3 o más categorías
+    categorias_escasas: list[tuple[str, str, float, float]] = field(default_factory=list)
 
 
 @dataclass

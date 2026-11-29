@@ -6,11 +6,14 @@ causalidad.
 
 from __future__ import annotations
 
+import re
+
 from autoeda import config
 from autoeda.atipicos import filas_atipicas_en
 from autoeda.modelos import (
     CategoriaHallazgo,
     Dataset,
+    Grupo,
     Hallazgo,
     MetodoGrupo,
     ResultadoAgrupamiento,
@@ -20,6 +23,11 @@ from autoeda.modelos import (
     TipoVariable,
 )
 from autoeda.relaciones import relevantes
+
+
+def nombre_legible(nombre: str) -> str:
+    """Separa palabras en identificadores, conservando mayúsculas, símbolos y unidades."""
+    return re.sub(r"(?<=[^\s_])_+(?=[^\s_])", " ", nombre)
 
 
 def formatear_numero(valor: float, decimales: int = 2) -> str:
@@ -268,6 +276,55 @@ def _lista(nombres: list[str]) -> str:
     return nombres[0] if len(nombres) == 1 else f"{', '.join(nombres[:-1])} y {nombres[-1]}"
 
 
+def lineas_perfil(g: Grupo) -> list[str]:
+    """Líneas del perfil de un grupo para las tarjetas del panel y del reporte."""
+    if g.id == -1:
+        return []
+    lineas = [
+        f"{v}: {abs(d):.1f} desv. est. {'por encima' if d > 0 else 'por debajo'} del promedio"
+        for v, d in g.perfil_numerico
+    ]
+    lineas += [
+        f"{v}: {p * 100:.0f}% «{c}» ({lift:.1f}× el total)" for v, c, p, lift in g.perfil_categorico
+    ]
+    lineas += [
+        f"{v}: {'solo ' if p else ''}{p * 100:.0f}% «{c}» (frente al {t * 100:.0f}% del total)"
+        for v, c, p, t in g.categorias_escasas
+    ]
+    return lineas or ["Sin diferencias notables frente al promedio general."]
+
+
+def _frase_grupo(g: Grupo) -> str:
+    """Describe un grupo con su diferencia numérica principal y sus categorías distintivas."""
+    pct = formatear_pct(g.porcentaje)
+    if g.porcentaje < config.PCT_SUBGRUPO:
+        sujeto = f"El grupo {g.id + 1} es un subgrupo pequeño ({pct} de los registros) que"
+    else:
+        sujeto = f"El grupo {g.id + 1} ({pct} de los registros)"
+    partes = []
+    if g.perfil_numerico:
+        variable, diferencia = g.perfil_numerico[0]
+        nivel = "por encima" if diferencia > 0 else "por debajo"
+        partes.append(f"tiene {variable} {nivel} del promedio")
+    if g.perfil_categorico:
+        variable, categoria, proporcion, _ = max(g.perfil_categorico, key=lambda c: c[3])
+        partes.append(f"el {formatear_pct(proporcion * 100)} es «{categoria}» en {variable}")
+    if g.categorias_escasas:
+        variable, categoria, proporcion, total = min(
+            g.categorias_escasas, key=lambda c: c[2] / c[3]
+        )
+        cantidad = (
+            f"solo el {formatear_pct(proporcion * 100)} es" if proporcion else "no tiene registros"
+        )
+        partes.append(
+            f"{cantidad} «{categoria}» en {variable} "
+            f"(frente al {formatear_pct(total * 100)} del total)"
+        )
+    if not partes:
+        return f"{sujeto} no se diferencia del promedio general en ninguna variable."
+    return f"{sujeto} {_lista(partes)}."
+
+
 def hallazgos_grupos(dataset: str, resultados: list[ResultadoAgrupamiento]) -> list[Hallazgo]:
     """Número de grupos, perfil de cada uno y registros sin grupo, del método principal."""
     principal = next((r for r in resultados if r.principal), None)
@@ -278,43 +335,42 @@ def hallazgos_grupos(dataset: str, resultados: list[ResultadoAgrupamiento]) -> l
     grupos = [g for g in principal.grupos if g.id != -1]
     if len(grupos) < 2:
         return []
+    metodo = principal.metodo.value
+
+    if calidad < config.SILHOUETTE_MINIMA:
+        return [
+            nuevo(
+                f"No se encontraron agrupaciones claras: los {len(grupos)} grupos de {metodo} "
+                f"se superponen (silhouette={formatear_numero(calidad)}).",
+                CategoriaHallazgo.GRUPO,
+                calidad,
+                dataset,
+                figura,
+            )
+        ]
 
     distintivas: list[str] = []
     for g in grupos:
         for variable, _ in g.perfil_numerico[:2]:
             if variable not in distintivas:
                 distintivas.append(variable)
+    calificativo = (
+        "principales" if calidad >= config.SILHOUETTE_CLARA else "débiles y poco separadas"
+    )
+    segun = f" según {_lista(distintivas[:3])}" if distintivas else ""
     salida = [
         nuevo(
-            f"Se detectaron {len(grupos)} agrupaciones principales según "
-            f"{_lista(distintivas[:3])} ({principal.metodo.value}).",
+            f"Se detectaron {len(grupos)} agrupaciones {calificativo}{segun} ({metodo}).",
             CategoriaHallazgo.GRUPO,
             calidad,
             dataset,
             figura,
         )
     ]
-    for g in grupos:
-        partes = []
-        if g.perfil_numerico:
-            variable, diferencia = g.perfil_numerico[0]
-            nivel = "por encima" if diferencia > 0 else "por debajo"
-            partes.append(f"tiene {variable} {nivel} del promedio")
-        if g.perfil_categorico:
-            variable, categoria, proporcion, _ = max(g.perfil_categorico, key=lambda c: c[3])
-            partes.append(f"el {formatear_pct(proporcion * 100)} es «{categoria}» en {variable}")
-        if not partes:
-            continue
-        salida.append(
-            nuevo(
-                f"El grupo {g.id + 1} ({formatear_pct(g.porcentaje)} de los registros) "
-                f"{' y '.join(partes)}.",
-                CategoriaHallazgo.GRUPO,
-                calidad * 0.7,
-                dataset,
-                figura,
-            )
-        )
+    salida.extend(
+        nuevo(_frase_grupo(g), CategoriaHallazgo.GRUPO, calidad * 0.7, dataset, figura)
+        for g in grupos
+    )
     ruido = next((g for g in principal.grupos if g.id == -1), None)
     if ruido and ruido.tamano:
         verbo = "registro no pertenece" if ruido.tamano == 1 else "registros no pertenecen"

@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import math
-import re
 from dataclasses import dataclass
 from itertools import combinations
 
 import pandas as pd
 
 from autoeda.atipicos import filas_atipicas_en
-from autoeda.hallazgos import id_figura_grupos, id_figura_relacion
+from autoeda.hallazgos import id_figura_grupos, id_figura_relacion, nombre_legible
 from autoeda.modelos import (
     EstadisticasCategoricas,
     EstadisticasNumericas,
@@ -32,11 +31,6 @@ class LecturaGrafico:
     etiqueta: str
     valor: str
     detalle: str
-
-
-def nombre_legible(nombre: str) -> str:
-    """Separa palabras en identificadores, conservando mayúsculas, símbolos y unidades."""
-    return re.sub(r"(?<=[^\s_])_+(?=[^\s_])", " ", nombre)
 
 
 def numero_legible(valor: float) -> str:

@@ -10,10 +10,14 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from autoeda import config
-from autoeda.app.lectura_grafico import nombre_legible
 from autoeda.atipicos import _univariados
 from autoeda.descriptivo import etiquetas_categoria
-from autoeda.hallazgos import id_figura_grupos, id_figura_relacion, variables_con_atipicos
+from autoeda.hallazgos import (
+    id_figura_grupos,
+    id_figura_relacion,
+    nombre_legible,
+    variables_con_atipicos,
+)
 from autoeda.modelos import (
     Dataset,
     Figura,
