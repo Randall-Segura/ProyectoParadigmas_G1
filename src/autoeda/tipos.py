@@ -18,7 +18,8 @@ from autoeda.modelos import Ajustes, Dataset, TipoVariable, Transformacion, Vari
 _VERDADEROS = {"sí", "si", "s", "true", "t", "yes", "y", "1", "verdadero", "v"}
 _FALSOS = {"no", "n", "false", "f", "0", "falso"}
 _PATRON_FECHA = re.compile(r"^\s*\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}([ T]\d{1,2}:\d{2}(:\d{2})?)?\s*$")
-_SIMBOLOS_NUMERO = re.compile(r"[\s $€£%]")
+# Monedas: dólar, euro, libra y colón costarricense (₡, o ¢ como se escribe a menudo).
+_SIMBOLOS_NUMERO = re.compile(r"[\s $€£₡¢%]")
 _MILES_PUNTO = re.compile(r"^-?\d{1,3}(\.\d{3})+$")
 _MILES_COMA = re.compile(r"^-?\d{1,3}(,\d{3})+$")
 _NOMBRES_ID = re.compile(r"(^id$|^id_|_id$|codigo|código|^cod_|identificador|uuid)", re.I)
