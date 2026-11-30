@@ -112,6 +112,14 @@ def normalizar_encabezados(nombres: list[Any]) -> tuple[list[str], list[str]]:
     return nuevos, renombrados
 
 
+def _vacios_a_nulos(df: pd.DataFrame) -> pd.DataFrame:
+    """Las celdas de texto que solo contienen espacios cuentan como vacías."""
+    texto = df.select_dtypes(include=["object", "string"]).columns
+    if len(texto):
+        df[texto] = df[texto].apply(lambda s: s.mask(s.astype(str).str.strip() == ""))
+    return df
+
+
 def _crear_dataset(
     df: pd.DataFrame, nombre: str, fuente: FuenteDatos, renombrados: list[str]
 ) -> Dataset:
@@ -138,7 +146,10 @@ def _cargar_csv(datos: bytes, nombre: str, ruta: str) -> tuple[list[Dataset], li
         return [], [_aviso(nombre, "El archivo no tiene encabezados.")]
     columnas, renombrados = normalizar_encabezados(encabezado)
 
-    df = pd.read_csv(io.StringIO(texto), sep=separador, header=0, names=columnas)
+    # Todo se lee como texto: la detección de tipos decide cómo convertir cada columna. Si
+    # pandas infiriera los números, "60.000" (miles con punto, habitual en colones) sería 60.0.
+    df = pd.read_csv(io.StringIO(texto), sep=separador, header=0, names=columnas, dtype=str)
+    df = _vacios_a_nulos(df)
     if df.empty:
         return [], [_aviso(nombre, "El archivo no contiene filas de datos.")]
     fuente = FuenteDatos(ruta=ruta, codificacion=codificacion, separador=separador)
@@ -159,7 +170,7 @@ def _cargar_excel(
         columnas, renombrados = normalizar_encabezados(bruto.iloc[0].tolist())
         df = bruto.iloc[1:].reset_index(drop=True)
         df.columns = columnas
-        df = df.infer_objects()
+        df = _vacios_a_nulos(df.infer_objects())
         fuente = FuenteDatos(ruta=ruta, hoja=str(hoja))
         datasets.append(_crear_dataset(df, f"{nombre} › {hoja}", fuente, renombrados))
     if not datasets and not avisos:
