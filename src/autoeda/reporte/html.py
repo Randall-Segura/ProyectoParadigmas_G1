@@ -18,10 +18,11 @@ from plotly.io import to_html
 from plotly.offline import get_plotlyjs
 
 from autoeda import config
-from autoeda.app.lectura_grafico import nombre_legible
 from autoeda.hallazgos import (
     id_figura_grupos,
     id_figura_relacion,
+    lineas_perfil,
+    nombre_legible,
     priorizar,
     variables_con_atipicos,
 )
@@ -296,15 +297,7 @@ def _grupos(r: ResultadoDataset, figuras: _Figuras) -> list[dict]:
                         "titulo": "Sin grupo (ruido)" if g.id == -1 else f"Grupo {g.id + 1}",
                         "tamano": g.tamano,
                         "porcentaje": f"{g.porcentaje:.1f}%",
-                        "lineas": [
-                            f"{v}: {abs(d):.1f} desv. est. "
-                            f"{'por encima' if d > 0 else 'por debajo'} del promedio"
-                            for v, d in g.perfil_numerico
-                        ]
-                        + [
-                            f"{v}: {p * 100:.0f}% «{c}» ({lift:.1f}× el total)"
-                            for v, c, p, lift in g.perfil_categorico
-                        ],
+                        "lineas": lineas_perfil(g),
                     }
                     for g in x.grupos
                 ],
@@ -358,6 +351,13 @@ def _metodologia() -> list[str]:
         f"Grupos: K-means (k entre {config.K_MIN} y {config.K_MAX} por silhouette máximo) y "
         "DBSCAN (eps en la rodilla de la curva de distancias), solo con variables numéricas "
         "escaladas.",
+        f"Perfiles de grupo: una variable se describe como «por encima/por debajo del "
+        f"promedio» desde {config.DIF_MINIMA_PERFIL:g} desv. est.; las categorías se comparan "
+        f"en grupos de al menos {config.MIN_REGISTROS_PERFIL} registros (comunes si son "
+        f"{config.LIFT_MINIMO:g}× más frecuentes que en el total, escasas por debajo de "
+        f"{config.LIFT_ESCASO:g}×). Con silhouette menor a {config.SILHOUETTE_CLARA:g} los "
+        f"grupos se califican de débiles y por debajo de {config.SILHOUETTE_MINIMA:g} no se "
+        "afirma que existan.",
         f"Faltantes: columnas con más de {config.PCT_FALTANTES_MULTIVARIADO:.0f}% de vacíos no "
         "entran a técnicas multivariadas; en el resto se rellenan con la mediana.",
         f"Resultados reproducibles con semilla fija ({config.SEMILLA}).",

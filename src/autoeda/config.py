@@ -49,5 +49,15 @@ MAX_NUMERICAS_PARES = 20
 MIN_FILAS_GRUPOS = 50
 MIN_FILAS_GENERAL = 10
 
+# Perfiles y redacción de grupos
+DIF_MINIMA_PERFIL = 0.5  # desv. est. para decir "por encima/por debajo del promedio"
+LIFT_MINIMO = 1.2  # categoría al menos 20% más común en el grupo que en el total
+LIFT_ESCASO = 0.8  # categoría al menos 20% menos común en el grupo que en el total
+MIN_ESPERADOS_ESCASA = 5  # registros que se esperarían de la categoría escasa en el grupo
+MIN_REGISTROS_PERFIL = 30  # tamaño mínimo del grupo para comparar proporciones
+PCT_SUBGRUPO = 5.0  # por debajo de este % del total, el grupo se presenta como subgrupo
+SILHOUETTE_CLARA = 0.5  # desde aquí, agrupaciones "principales"
+SILHOUETTE_MINIMA = 0.25  # por debajo, no se afirma que existan agrupaciones
+
 # Redacción
 VERBOS_PROHIBIDOS = ("causa", "provoca", "debido a")

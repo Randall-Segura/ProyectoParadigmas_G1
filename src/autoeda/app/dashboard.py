@@ -26,7 +26,12 @@ from autoeda.app.estudio import (
 from autoeda.app.graficos import mostrar_grafico
 from autoeda.app.lectura_grafico import nombre_legible
 from autoeda.app.resumen import _pestana_resumen
-from autoeda.hallazgos import id_figura_grupos, id_figura_relacion, variables_con_atipicos
+from autoeda.hallazgos import (
+    id_figura_grupos,
+    id_figura_relacion,
+    lineas_perfil,
+    variables_con_atipicos,
+)
 from autoeda.modelos import (
     Ajustes,
     EstadisticasCategoricas,
@@ -476,13 +481,8 @@ def _tarjeta_grupo(grupo) -> None:
     titulo = "Sin grupo (ruido)" if grupo.id == -1 else f"Grupo {grupo.id + 1}"
     with st.container(border=True):
         st.markdown(f"**{titulo}** · {grupo.tamano} registros ({grupo.porcentaje:.1f}%)")
-        for variable, diferencia in grupo.perfil_numerico:
-            nivel = "por encima" if diferencia > 0 else "por debajo"
-            st.markdown(f"- {variable}: {abs(diferencia):.1f} desv. est. {nivel} del promedio")
-        for variable, categoria, proporcion, lift in grupo.perfil_categorico:
-            st.markdown(
-                f"- {variable}: {proporcion * 100:.0f}% «{categoria}» ({lift:.1f}× el total)"
-            )
+        for linea in lineas_perfil(grupo):
+            st.markdown(f"- {linea}")
 
 
 def _pestana_grupos(r: ResultadoDataset) -> None:
